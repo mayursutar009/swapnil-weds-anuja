@@ -835,7 +835,7 @@
             const musicBtn = document.getElementById('musicFloatBtn');
 
             function refreshUI() {
-                if (nameEl) nameEl.textContent = `${brideName} ~ ${groomName}`;
+                if (nameEl) nameEl.textContent = `${groomName} & ${brideName}`;
                 if (dateEl) dateEl.textContent = weddingDate;
                 if (timeEl) timeEl.textContent = weddingTime;
                 if (locationEl) locationEl.textContent = weddingLocation;
@@ -843,7 +843,7 @@
                 // (rsvpLink not used, but we keep pattern)
                 if (hintEl) {
                     let shortLoc = weddingLocation.length > 18 ? weddingLocation.substring(0, 16) + '..' : weddingLocation;
-                    hintEl.innerHTML = `⚡ ${brideName}  &  ${groomName} · ${shortLoc}`;  // Double spaces here too
+                    hintEl.innerHTML = `⚡ ${groomName}  &  ${brideName} · ${shortLoc}`;  // Double spaces here too
                 }
             }
 
@@ -934,6 +934,7 @@
                 function initializeAudio() {
                     if (!audioInitialized) {
                         audioInitialized = true;
+                        removeInteractionListeners();
                         // Try to play - this will work because it's from user interaction
                         audio.play().then(() => {
                             console.log('Audio initialized by user');
@@ -965,6 +966,35 @@
                 audio.addEventListener('play', updateMusicButton);
                 audio.addEventListener('pause', updateMusicButton);
 
+                // Interaction play fallback
+                function startAudioOnInteraction(e) {
+                    // Don't initialize if clicking on music button (it has its own handler)
+                    if (e && e.target === musicBtn) return;
+
+                    audio.play().then(() => {
+                        console.log('Music started after user interaction');
+                        audioInitialized = true;
+                        updateMusicButton();
+                        removeInteractionListeners();
+                    }).catch(e => console.warn('Still blocked:', e));
+                }
+
+                function removeInteractionListeners() {
+                    document.removeEventListener('click', startAudioOnInteraction);
+                    document.removeEventListener('touchstart', startAudioOnInteraction);
+                    document.removeEventListener('mousedown', startAudioOnInteraction);
+                    document.removeEventListener('keydown', startAudioOnInteraction);
+                    document.removeEventListener('scroll', startAudioOnInteraction);
+                }
+
+                function addInteractionListeners() {
+                    document.addEventListener('click', startAudioOnInteraction);
+                    document.addEventListener('touchstart', startAudioOnInteraction);
+                    document.addEventListener('mousedown', startAudioOnInteraction);
+                    document.addEventListener('keydown', startAudioOnInteraction);
+                    document.addEventListener('scroll', startAudioOnInteraction);
+                }
+
                 // Modify the existing autoplay fallback to set audioInitialized
                 if (audio) {
                     audio.volume = 0.3;
@@ -975,20 +1005,8 @@
                             audioInitialized = true;
                             updateMusicButton();
                         }).catch(() => {
-                            function startAudioOnInteraction(e) {
-                                // Don't initialize if clicking on music button (it has its own handler)
-                                if (e.target === musicBtn) return;
-
-                                audio.play().then(() => {
-                                    console.log('Music started after user interaction');
-                                    audioInitialized = true;
-                                    updateMusicButton();
-                                }).catch(e => console.warn('Still blocked:', e));
-                                document.removeEventListener('click', startAudioOnInteraction);
-                                document.removeEventListener('touchstart', startAudioOnInteraction);
-                            }
-                            document.addEventListener('click', startAudioOnInteraction);
-                            document.addEventListener('touchstart', startAudioOnInteraction);
+                            // Autoplay failed (blocked), wait for interaction
+                            addInteractionListeners();
                         });
                     }
                 }
@@ -1022,26 +1040,8 @@
 
             generateVowBackground();
 
-            // ------------------- AUTOMATIC BACKGROUND MUSIC (unchanged) -------------------
-            if (audio) {
-                audio.volume = 0.3;
-
-                const playPromise = audio.play();
-                if (playPromise !== undefined) {
-                    playPromise.catch(() => {
-                        function startAudioOnInteraction() {
-                            audio.play().then(() => {
-                                console.log('Music started after user interaction');
-                                updateMusicButton();
-                            }).catch(e => console.warn('Still blocked:', e));
-                            document.removeEventListener('click', startAudioOnInteraction);
-                            document.removeEventListener('touchstart', startAudioOnInteraction);
-                        }
-                        document.addEventListener('click', startAudioOnInteraction);
-                        document.addEventListener('touchstart', startAudioOnInteraction);
-                    });
-                }
-            }
+            // ------------------- AUTOMATIC BACKGROUND MUSIC REMOVED -------------------
+            // Autoplay and interaction handlers are consolidated above inside the main music control block.
         })();
     </script>
 
